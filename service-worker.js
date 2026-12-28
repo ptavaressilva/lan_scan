@@ -1,4 +1,4 @@
-const CACHE_NAME = "lan-scan-shell-v1";
+const CACHE_NAME = "lan-scan-shell-v3";
 const APP_SHELL = [
   "/",
   "/styles.css",
