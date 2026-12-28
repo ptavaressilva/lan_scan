@@ -1,36 +1,55 @@
-# LAN Scan
+<div align="center">
+  <img src="icon.svg" alt="LAN Scan icon" width="96">
+  <h1>LAN Scan</h1>
+  <p>A simple way to see what's connected to your local network.</p>
+</div>
 
-A small browser-based scanner for discovering devices on your local network. The Python application uses only the standard library; host discovery also uses the operating system's `ping` and neighbor-cache tools when available.
+LAN Scan finds devices on your home or work network and presents them in one easy-to-read list. You can spot familiar devices, see the services they offer, and give them names that make sense to you.
 
-## Setup and run
+## Get started
 
-```sh
-python3 run.py
-```
+1. Install [Python 3.9 or newer](https://www.python.org/downloads/).
+2. Open a terminal and run:
 
-On first launch, `run.py` downloads the IEEE MA-L, MA-M, and MA-S registries if `data/oui.csv` is missing, then starts the app. This initial setup requires internet access; subsequent scans and vendor lookups use the local file and work offline. The database is generated locally and ignored by Git.
+   ```sh
+   git clone https://github.com/ptavaressilva/lan_scan.git
+   cd lan_scan
+   python3 run.py
+   ```
 
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765). The app suggests a `/24` based on the active network interface; you can enter another private IPv4 CIDR if needed. Scans are limited to private IPv4 networks with at most 256 addresses.
+3. Open [http://127.0.0.1:8765](http://127.0.0.1:8765) in your browser.
 
-LAN Scan can be installed from supported browsers as a PWA. Its app shell is cached for offline viewing; starting scans still requires the local Python server to be running.
+The first launch needs an internet connection to download a local list of device makers. After that, scans and lookups run on your computer without internet access.
 
-Refresh the local OUI database at any time with:
+## How to use
 
-```sh
-python3 download_oui.py
-```
+### 1. Start a scan
 
-This contacts only the official IEEE registry endpoints and saves assignment prefixes and organization names locally (not registrant addresses). Restart the scanner after refreshing.
-The downloader reports progress for each registry, including downloaded bytes, validated assignment counts, and the final database path.
+LAN Scan suggests the network range it found on your computer. Leave it as is, or enter another private network range if needed, then choose **Start scan**. Scans are limited to private networks with up to 256 addresses.
 
-Discovery combines ICMP ping, selected TCP ports, and the local IPv4/IPv6 neighbor tables. The table includes IPv4 and IPv6 addresses, MAC addresses, open ports, and best-effort names. DNS names are resolved with local multicast DNS; SMB/NetBIOS names use a local UDP node-status query. When OUI lookup is unavailable, local HTTP(S) headers/page titles, UPnP device descriptions, and advertised names provide service fingerprints and cautious vendor guesses. OUI matches take precedence; the UI labels each vendor's source and displays the raw fingerprint. UPnP description requests are restricted to the responding device's IP within the scanned CIDR. These probes stay on the scanned private network and do not use a cloud service or public DNS. Randomized/private MAC addresses may not have a resolvable OUI vendor. Devices that block ping and selected ports may still appear if present in the operating system's neighbor table. Neighbor entries can be stale, and names/vendors are not always published or available.
+![LAN Scan ready to scan a private network](docs/screenshots/scan-setup.png)
 
-Use the **Local name** field in a discovered device row to assign a name to its MAC address. Names are saved in the local, Git-ignored `device_names.json` file and shown when that MAC is found in a later scan. Leave the field empty and save to remove a name.
+### 2. Explore the results
 
-The server binds to loopback, so the interface is available only on the computer running it. Press Ctrl+C in the terminal to stop the server.
+Found devices appear in the list as the scan runs. Depending on what each device shares, you may see its network address, name, maker, and available services.
 
-## Test
+![Example LAN Scan results with sample devices](docs/screenshots/scan-results.png)
 
-```sh
-python3 -m unittest
-```
+*These screen captures use example addresses and sample devices; they are not results from a real network.*
+
+### 3. Give devices friendly names
+
+Use the **Local name** field next to a device, then choose **Save**. LAN Scan remembers the name on this computer and shows it in future scans. Leave the field empty and save to clear it.
+
+## A few things to know
+
+- LAN Scan only scans private network ranges, and its page is available only on the computer running it.
+- Scan results and name lookups stay on your local network; they are not sent to a cloud service.
+- Some devices may not respond or share identifying details, so a missing device name or maker is normal.
+- To stop LAN Scan, return to the terminal and press **Ctrl+C**.
+
+<details>
+  <summary>For contributors and maintainers</summary>
+
+  Refresh the local device-maker list with `python3 download_oui.py`. Run the test suite with `python3 -m unittest`.
+</details>
