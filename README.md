@@ -8,13 +8,15 @@ LAN Scan finds devices on your home or work network and presents them in one eas
 
 ## Get started
 
-1. Install [Python 3.9 or newer](https://www.python.org/downloads/).
+1. Install [Astral uv](https://docs.astral.sh/uv/getting-started/installation/).
+   uv will install the required Python version if needed.
 2. Open a terminal and run:
 
    ```sh
    git clone https://github.com/ptavaressilva/lan_scan.git
    cd lan_scan
-   python3 run.py
+   uv sync
+   uv run python run.py
    ```
 
 3. Open [http://127.0.0.1:8765](http://127.0.0.1:8765) in your browser.
@@ -51,5 +53,5 @@ Use the **Local name** field next to a device, then choose **Save**. LAN Scan re
 <details>
   <summary>For contributors and maintainers</summary>
 
-  Refresh the local device-maker list with `python3 download_oui.py`. Run the test suite with `python3 -m unittest`.
+  Refresh the local device-maker list with `uv run python download_oui.py`. Run the test suite with `uv run python -m unittest`.
 </details>
