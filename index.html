@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b1020">
+    <meta name="description" content="Discover devices, addresses, names and open services on your local network.">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon-192.png">
+    <title>LAN Scan — Network overview</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar">
+        <a class="brand" href="/" aria-label="LAN Scan home">
+          <span class="brand-mark"><span></span><span></span><span></span><span></span></span>
+          <span>lan<span class="brand-light">scan</span></span>
+        </a>
+        <div class="side-label">WORKSPACE</div>
+        <a class="nav-item active" href="/">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
+          Overview
+        </a>
+        <div class="sidebar-bottom">
+          <div class="local-card">
+            <span class="local-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg></span>
+            <div><strong>Local &amp; private</strong><small>Scans stay on this device</small></div>
+          </div>
+          <div class="version">LAN SCAN <span>v1.0</span></div>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div class="breadcrumb">Workspace <span>/</span> <strong>Overview</strong></div>
+          <div class="connection"><span class="connection-dot"></span> Local session</div>
+        </header>
+
+        <div class="content">
+          <section class="intro">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-line"></span> NETWORK DISCOVERY</div>
+              <h1>Your network,<br><span>at a glance.</span></h1>
+              <p>Discover local devices, addresses, hardware details, names and open services.</p>
+            </div>
+            <div class="radar" aria-hidden="true">
+              <div class="radar-ring ring-one"></div><div class="radar-ring ring-two"></div>
+              <div class="radar-ring ring-three"></div><div class="radar-sweep"></div>
+              <div class="radar-center"></div><i class="radar-pip pip-one"></i><i class="radar-pip pip-two"></i><i class="radar-pip pip-three"></i>
+            </div>
+          </section>
+
+          <section class="scan-card" aria-labelledby="scan-heading">
+            <div class="section-heading">
+              <div><span class="step">01</span><h2 id="scan-heading">Set up a scan</h2></div>
+              <span class="safe-label"><span></span> PRIVATE NETWORKS ONLY</span>
+            </div>
+            <form id="scan-form">
+              <label for="cidr">Network range</label>
+              <div class="range-row">
+                <div class="input-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg><input id="cidr" name="cidr" value="192.168.1.0/24" spellcheck="false" autocomplete="off" required><span class="input-hint">CIDR</span></div>
+                <button id="scan-button" class="scan-button" type="submit"><span class="button-label">Start scan</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+              </div>
+              <div class="form-note"><span class="info-mark">i</span><span id="network-note">Detecting your local network…</span></div>
+              <div class="port-info"><span class="port-label">CHECKING COMMON PORTS</span><div id="port-chips"></div></div>
+            </form>
+          </section>
+
+          <section id="results-section" class="results-section" aria-live="polite">
+            <div class="results-head">
+              <div><div class="results-title"><span class="step">02</span><h2>Discovered devices</h2></div><p id="results-subtitle">Run a scan to see devices on your network.</p></div>
+              <div id="scan-status" class="status-pill"><span></span><span id="status-text">READY</span></div>
+            </div>
+            <div id="progress-wrap" class="progress-wrap" hidden>
+              <div class="progress-meta"><span id="progress-label">Scanning your network</span><span id="progress-count">0 / 0</span></div>
+              <div class="progress-track"><div id="progress-bar"></div></div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>DEVICE / IPv4</th><th>IPv6</th><th>MAC / VENDOR</th><th>DNS / SMB NAME</th><th>OPEN SERVICES</th></tr></thead>
+                <tbody id="device-list">
+                  <tr class="empty-row"><td colspan="5"><div class="empty-state"><span class="empty-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2.5"/></svg></span><strong>Nothing here yet</strong><span>Your scan results will show up here.</span></div></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="results-foot"><span>Discovery uses ping and local neighbor tables; names and vendors are best-effort.</span><span id="device-total">0 DEVICES</span></div>
+          </section>
+          <footer>Scans and name lookups stay on your local network <span>·</span> No cloud lookups</footer>
+        </div>
+      </main>
+    </div>
+    <script src="/app.js" defer></script>
+  </body>
+</html>
