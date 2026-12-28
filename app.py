@@ -821,6 +821,7 @@ def parse_http_fingerprint(response: bytes, port: int) -> dict[str, str] | None:
         "404 not found",
         "bad request",
         "not found",
+        "success",
     }
     if not headers.get("server") and (
         not title or title.casefold() in generic_titles

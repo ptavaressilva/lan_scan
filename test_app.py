@@ -176,12 +176,19 @@ class ValidateScanRequestTests(unittest.TestCase):
         self.assertIn("Server: ExampleRouter/2.0", fingerprint["details"])
         self.assertIn("Title: Apple TV Setup", fingerprint["details"])
 
-    def test_ignores_non_http_and_generic_error_responses_as_fingerprints(self):
+    def test_ignores_non_http_and_generic_responses_as_fingerprints(self):
         self.assertIsNone(
             parse_http_fingerprint(
                 b"UNKNOWN 400 Bad Request\r\n\r\n"
                 b"<html><title>400 Bad Request</title></html>",
                 80,
+            )
+        )
+        self.assertIsNone(
+            parse_http_fingerprint(
+                b"HTTP/1.0 200 OK\r\nContent-Type: text/html\r\n\r\n"
+                b"<html><title>Success</title></html>",
+                443,
             )
         )
 
