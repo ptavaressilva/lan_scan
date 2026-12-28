@@ -157,6 +157,12 @@ td { min-height: 58px; padding: 11px 8px 11px 0; border-bottom: 1px solid #2b395
 .device-host { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
 .device-ipv6 { display: block; margin: 3px 0; color: #d4dff4; font: 11px var(--mono); overflow-wrap: anywhere; }
 .device-name-detail { display: block; max-width: 170px; margin: 4px 0; color: #d4dff4; font-size: 12px; overflow-wrap: anywhere; }
+.device-name-form { display: grid; grid-template-columns: minmax(70px, 1fr) auto; gap: 5px; margin-top: 8px; }
+.device-name-form label, .device-name-status { grid-column: 1 / -1; color: var(--muted); font-size: 10px; }
+.device-name-form input { min-width: 0; width: 100%; padding: 5px 6px; border: 1px solid #435477; border-radius: 4px; color: var(--text); background: #0e172a; font-size: 11px; }
+.device-name-form button { padding: 4px 7px; border: 1px solid #405374; border-radius: 4px; color: var(--mint-bright); background: #202c45; font-size: 11px; cursor: pointer; }
+.device-name-form button:disabled { cursor: not-allowed; opacity: .55; }
+.device-name-status:empty { display: none; }
 .device-fingerprint { display: block; max-width: 220px; margin-top: 5px; color: #c0cce2; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
 .device-ports { display: flex; flex-wrap: wrap; gap: 5px; }
 .service-chip { padding: 5px 7px; border-radius: 4px; color: #cafff3; background: #173b42; font: 11px var(--mono); }

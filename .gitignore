@@ -1,1 +1,3 @@
 /data/oui.csv
+/device_names.json
+/.device_names.json.*.tmp

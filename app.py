@@ -17,6 +17,7 @@ import socket
 import ssl
 import struct
 import subprocess
+import tempfile
 import threading
 import time
 import uuid
@@ -30,7 +31,9 @@ from urllib.parse import urlparse, urlsplit
 
 
 ROOT = Path(__file__).resolve().parent
+DEVICE_NAMES_FILE = ROOT / "device_names.json"
 DEFAULT_PORTS = (22, 53, 80, 139, 443, 445, 554, 631, 8080, 8443, 9100)
+MAX_DEVICE_NAME_LENGTH = 80
 SERVICE_NAMES = {
     22: "SSH",
     53: "DNS",
@@ -98,6 +101,11 @@ class ScanJob:
 jobs: dict[str, ScanJob] = {}
 jobs_lock = threading.Lock()
 active_job_id: str | None = None
+device_names_lock = threading.Lock()
+
+
+class DeviceNamesFileError(RuntimeError):
+    pass
 
 
 def detected_network() -> str | None:
@@ -197,6 +205,83 @@ def normalize_mac(value: str) -> str | None:
     if len(compact) != 12:
         return None
     return ":".join(compact[index : index + 2].lower() for index in range(0, 12, 2))
+
+
+def load_device_names() -> dict[str, str]:
+    try:
+        data = json.loads(DEVICE_NAMES_FILE.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except json.JSONDecodeError as exc:
+        raise DeviceNamesFileError("The local device names file is invalid.") from exc
+
+    if not isinstance(data, dict):
+        raise DeviceNamesFileError(
+            "The local device names file must contain an object."
+        )
+
+    names = {}
+    for raw_mac, name in data.items():
+        mac = normalize_mac(raw_mac) if isinstance(raw_mac, str) else None
+        if (
+            not mac
+            or not isinstance(name, str)
+            or not name.strip()
+            or len(name.strip()) > MAX_DEVICE_NAME_LENGTH
+            or mac in names
+        ):
+            raise DeviceNamesFileError(
+                "The local device names file contains invalid data."
+            )
+        names[mac] = name.strip()
+    return names
+
+
+def save_device_name(mac: object, name: object) -> tuple[str, str | None]:
+    normalized_mac = normalize_mac(mac) if isinstance(mac, str) else None
+    if not normalized_mac:
+        raise ValueError("Enter a valid MAC address.")
+    if not isinstance(name, str):
+        raise ValueError("Device name must be text.")
+    name = name.strip()
+    if len(name) > MAX_DEVICE_NAME_LENGTH:
+        raise ValueError(
+            f"Device names must be {MAX_DEVICE_NAME_LENGTH} characters or fewer."
+        )
+
+    with device_names_lock:
+        names = load_device_names()
+        if name:
+            names[normalized_mac] = name
+        else:
+            names.pop(normalized_mac, None)
+
+        temporary_path = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=DEVICE_NAMES_FILE.parent,
+                prefix=f".{DEVICE_NAMES_FILE.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as temporary_file:
+                temporary_path = Path(temporary_file.name)
+                json.dump(names, temporary_file, ensure_ascii=False, indent=2)
+                temporary_file.write("\n")
+            temporary_path.replace(DEVICE_NAMES_FILE)
+        finally:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
+    return normalized_mac, name or None
+
+
+def apply_device_names(job: ScanJob) -> None:
+    with device_names_lock:
+        names = load_device_names()
+        with job.lock:
+            for device in job.devices.values():
+                device["user_name"] = names.get(device["mac"])
 
 
 def parse_arp_output(
@@ -353,6 +438,7 @@ def add_device(
                 "hostname": None,
                 "dns_name": None,
                 "smb_name": None,
+                "user_name": None,
                 "ports": [],
                 "discovery": [],
             }
@@ -1042,6 +1128,7 @@ async def scan_network(
                 if address in devices_by_ipv4
             )
         )
+        apply_device_names(job)
         with job.lock:
             job.phase = "complete"
             job.status = "complete"
@@ -1108,7 +1195,33 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         global active_job_id
-        if urlparse(self.path).path != "/api/scan":
+        path = urlparse(self.path).path
+        if path == "/api/device-name":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= 8192:
+                    raise ValueError("Request body must be between 1 and 8192 bytes.")
+                data = json.loads(self.rfile.read(length))
+                if not isinstance(data, dict):
+                    raise ValueError("Expected a JSON object.")
+                mac, name = save_device_name(data.get("mac"), data.get("name"))
+            except (ValueError, json.JSONDecodeError) as exc:
+                self.send_json({"error": str(exc)}, status=400)
+                return
+            except (DeviceNamesFileError, OSError) as exc:
+                self.send_json({"error": str(exc)}, status=500)
+                return
+
+            with jobs_lock:
+                current_jobs = list(jobs.values())
+            for job in current_jobs:
+                with job.lock:
+                    for device in job.devices.values():
+                        if device["mac"] == mac:
+                            device["user_name"] = name
+            self.send_json({"mac": mac, "name": name})
+            return
+        if path != "/api/scan":
             self.send_json({"error": "Not found."}, status=404)
             return
         try:

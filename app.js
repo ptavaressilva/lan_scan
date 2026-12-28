@@ -40,7 +40,7 @@ function showEmpty(title, message, isError = false) {
   deviceList.append(row);
 }
 
-function renderDevices(devices) {
+function renderDevices(devices, canEditNames = true) {
   deviceList.innerHTML = "";
   if (!devices.length) {
     showEmpty("No devices discovered", "Try another private network range or check that your devices are online.");
@@ -51,8 +51,8 @@ function renderDevices(devices) {
 
     const identity = document.createElement("td");
     const name = document.createElement("span");
-    name.className = "device-ip";
-    name.textContent = device.hostname || "Unknown device";
+    name.className = "device-ip device-user-name";
+    name.textContent = device.user_name || device.hostname || "Unknown device";
     const address = document.createElement("span");
     address.className = "device-host";
     address.textContent = device.ipv4 || "IPv4 unavailable";
@@ -97,7 +97,29 @@ function renderDevices(devices) {
     const smbName = document.createElement("span");
     smbName.className = "device-name-detail";
     smbName.textContent = `SMB · ${device.smb_name || "—"}`;
-    names.append(dnsName, smbName);
+    const nameForm = document.createElement("form");
+    nameForm.className = "device-name-form";
+    nameForm.dataset.mac = device.mac || "";
+    nameForm.dataset.hostname = device.hostname || "";
+    const nameLabel = document.createElement("label");
+    nameLabel.textContent = "Local name";
+    const nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.name = "name";
+    nameInput.maxLength = 80;
+    nameInput.value = device.user_name || "";
+    nameInput.placeholder = "Name this device";
+    nameInput.setAttribute("aria-label", `Local name for ${device.mac || "device"}`);
+    nameInput.disabled = !device.mac || !canEditNames;
+    const saveNameButton = document.createElement("button");
+    saveNameButton.type = "submit";
+    saveNameButton.textContent = "Save";
+    saveNameButton.disabled = !device.mac || !canEditNames;
+    const nameStatus = document.createElement("span");
+    nameStatus.className = "device-name-status";
+    nameStatus.setAttribute("role", "status");
+    nameForm.append(nameLabel, nameInput, saveNameButton, nameStatus);
+    names.append(dnsName, smbName, nameForm);
 
     const services = document.createElement("td");
     const portList = document.createElement("div");
@@ -120,6 +142,36 @@ function renderDevices(devices) {
     deviceList.append(row);
   }
 }
+
+deviceList.addEventListener("submit", async (event) => {
+  const nameForm = event.target;
+  if (!(nameForm instanceof HTMLFormElement) || !nameForm.matches(".device-name-form")) {
+    return;
+  }
+  event.preventDefault();
+  const input = nameForm.elements.namedItem("name");
+  const button = nameForm.querySelector("button");
+  const status = nameForm.querySelector(".device-name-status");
+  button.disabled = true;
+  status.textContent = "";
+  status.classList.remove("error-message");
+  try {
+    const data = await readJson(await fetch("/api/device-name", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mac: nameForm.dataset.mac, name: input.value }),
+    }));
+    input.value = data.name || "";
+    nameForm.closest("tr").querySelector(".device-user-name").textContent =
+      data.name || nameForm.dataset.hostname || "Unknown device";
+    status.textContent = data.name ? "Saved locally" : "Name cleared";
+  } catch (error) {
+    status.textContent = error.message;
+    status.classList.add("error-message");
+  } finally {
+    button.disabled = false;
+  }
+});
 
 async function readJson(response) {
   const data = await response.json();
@@ -159,7 +211,7 @@ async function watchScan(id) {
     const percentage = data.total ? Math.round((data.scanned / data.total) * 100) : 100;
     progressCount.textContent = `${data.scanned} / ${data.total}`;
     progressBar.style.width = `${percentage}%`;
-    renderDevices(data.devices);
+    renderDevices(data.devices, data.status !== "running");
     deviceTotal.textContent = `${data.devices.length} ${data.devices.length === 1 ? "DEVICE" : "DEVICES"}`;
     subtitle.textContent = `${data.devices.length} ${data.devices.length === 1 ? "device" : "devices"} discovered on the scanned network.`;
     progressLabel.textContent = data.phase === "enriching"

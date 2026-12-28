@@ -1,5 +1,6 @@
 import io
 import ipaddress
+import json
 import struct
 import threading
 import tempfile
@@ -7,14 +8,16 @@ import unittest
 from contextlib import redirect_stdout
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from unittest import mock
 
 from app import (
     Handler,
     ScanJob,
     add_device,
+    apply_device_names,
     encode_dns_name,
+    load_device_names,
     netbios_status_query,
     normalize_mac,
     parse_arp_output,
@@ -27,6 +30,7 @@ from app import (
     parse_upnp_description,
     parse_vendor_database,
     record_fingerprint,
+    save_device_name,
     set_vendor_fallback,
     upnp_device_fingerprint,
     validate_scan_request,
@@ -292,6 +296,71 @@ class ValidateScanRequestTests(unittest.TestCase):
         self.assertEqual(devices[0]["ipv6"], ["fe80::1%en0"])
         self.assertEqual(devices[0]["mac"], "00:11:22:33:44:55")
         self.assertEqual(devices[0]["ports"], [{"port": 80, "service": "HTTP"}])
+
+
+class DeviceNameTests(unittest.TestCase):
+    def test_saves_names_by_normalized_mac_and_restores_them_for_scans(self):
+        with tempfile.TemporaryDirectory() as directory:
+            names_file = Path(directory) / "device_names.json"
+            with mock.patch("app.DEVICE_NAMES_FILE", names_file):
+                mac, name = save_device_name(
+                    "00-11-22-33-44-55", "  Living room TV  "
+                )
+                self.assertEqual((mac, name), ("00:11:22:33:44:55", "Living room TV"))
+                self.assertEqual(
+                    load_device_names(), {"00:11:22:33:44:55": "Living room TV"}
+                )
+
+                job = ScanJob(id="test", total=1)
+                add_device(job, mac=mac)
+                apply_device_names(job)
+                self.assertEqual(job.snapshot()["devices"][0]["user_name"], name)
+
+                save_device_name(mac, "")
+                apply_device_names(job)
+                self.assertIsNone(job.snapshot()["devices"][0]["user_name"])
+
+    def test_rejects_invalid_macs_and_names_over_the_limit(self):
+        with self.assertRaisesRegex(ValueError, "MAC"):
+            save_device_name("not-a-mac", "Router")
+        with self.assertRaisesRegex(ValueError, "80 characters"):
+            save_device_name("00:11:22:33:44:55", "x" * 81)
+
+    def test_api_saves_device_names_to_the_local_store(self):
+        with tempfile.TemporaryDirectory() as directory:
+            names_file = Path(directory) / "device_names.json"
+            with mock.patch("app.DEVICE_NAMES_FILE", names_file), mock.patch.object(
+                Handler, "log_message"
+            ):
+                server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+                thread = threading.Thread(target=server.serve_forever)
+                thread.start()
+                try:
+                    request = Request(
+                        f"http://127.0.0.1:{server.server_port}/api/device-name",
+                        data=json.dumps(
+                            {"mac": "00:11:22:33:44:55", "name": "Office printer"}
+                        ).encode(),
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with urlopen(request) as response:
+                        self.assertEqual(response.status, 200)
+                        self.assertEqual(
+                            json.loads(response.read()),
+                            {
+                                "mac": "00:11:22:33:44:55",
+                                "name": "Office printer",
+                            },
+                        )
+                    self.assertEqual(
+                        load_device_names(),
+                        {"00:11:22:33:44:55": "Office printer"},
+                    )
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join()
 
 
 class FirstRunBootstrapTests(unittest.TestCase):
